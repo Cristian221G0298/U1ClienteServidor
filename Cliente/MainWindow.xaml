@@ -1,0 +1,81 @@
+﻿<Window x:Class="Cliente.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:Cliente"
+        xmlns:vm="clr-namespace:Cliente.ViewModels"
+        mc:Ignorable="d"
+        Title="MainWindow" Height="200" Width="420" Background="#1A1A2E">
+    <Window.DataContext>
+        <vm:ClienteViewModel/>
+    </Window.DataContext>
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    </Window.Resources>
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal"
+                    HorizontalAlignment="Center" Margin="0,0,0,16">
+            <TextBlock Text="💻" FontSize="22" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <TextBlock Text="MONITOR DE PCs — CLIENTE"
+                       FontSize="16" FontWeight="ExtraBold"
+                       Foreground="#E94560" VerticalAlignment="Center"/>
+        </StackPanel>
+
+        <TextBlock Grid.Row="1"
+                   Text="{Binding NombrePC}"
+                   FontSize="20" FontWeight="Bold"
+                   Foreground="#EAEAEA"
+                   HorizontalAlignment="Center"
+                   Margin="0,0,0,10"/>
+
+        <Border Grid.Row="2" CornerRadius="8" Padding="14,8"
+                HorizontalAlignment="Center" Margin="0,0,0,10">
+            <Border.Background>
+                <SolidColorBrush Color="{Binding ColorEstado}"/>
+            </Border.Background>
+            <TextBlock Text="{Binding EstadoTexto}"
+                       Foreground="White" FontWeight="Bold" FontSize="13"
+                       HorizontalAlignment="Center"/>
+        </Border>
+
+        <Border Grid.Row="4"
+                Visibility="{Binding ApagarVisible, Converter={StaticResource BoolToVis}}"
+                Background="#8B0000" CornerRadius="10" Padding="16,12">
+            <StackPanel>
+                <TextBlock Text="⚠  APAGADO REMOTO SOLICITADO"
+                           FontSize="14" FontWeight="Bold"
+                           Foreground="White" HorizontalAlignment="Center"
+                           Margin="0,0,0,6"/>
+                <TextBlock Text="{Binding SegundosRestantes}"
+                           HorizontalAlignment="Center" Foreground="White"
+                           FontSize="30" FontWeight="ExtraBold" Margin="0,0,0,8"/>
+                <Button Content="✖  Cancelar apagado"
+                        Command="{Binding CancelarApagadoCommand}"
+                        Background="#E94560" Foreground="White"
+                        FontWeight="Bold" FontSize="13"
+                        Padding="14,7" BorderThickness="0" Cursor="Hand">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border Background="{TemplateBinding Background}"
+                                    CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"/>
+                            </Border>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
