@@ -1,10 +1,10 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
+using System.Threading;
 
 namespace Cliente.Services
 {
@@ -18,97 +18,107 @@ namespace Cliente.Services
         public event Action? ApagarCancelado;
 
         CancellationTokenSource? ctsApagado;
-        IPEndPoint Servidor = new IPEndPoint(IPAddress.Any, 15000);
+        IPEndPoint ServidorBroadcast = new IPEndPoint(IPAddress.Broadcast, 15000);
+        int PuertoEscucha = 15001;
 
-        private Timer? timerAnuncio;
+        Timer? timerAnuncio;
+        string identificador = "SIN-NOMBRE";
 
-        public void IniciarCliente()
+        public void IniciarCliente(string identificador)
         {
+            this.identificador = identificador.Trim();
+
             if (!ClienteActivo)
             {
-                Cliente = new UdpClient();
+                Cliente = new UdpClient(new IPEndPoint(IPAddress.Any, PuertoEscucha));
+                Cliente.EnableBroadcast = true;
                 ClienteActivo = true;
 
-                Thread hilo = new Thread(Escuchar);
-                hilo.IsBackground = true;
+                Thread hilo = new Thread(Escuchar) { IsBackground = true };
                 hilo.Start();
 
-                timerAnuncio = new Timer(_ => EnviarEstadoInternet(), null, TimeSpan.Zero, TimeSpan.FromSeconds(20));
+                timerAnuncio = new Timer(_ => EnviarEstadoInternet(), null,
+                    TimeSpan.Zero, TimeSpan.FromSeconds(20));
             }
         }
 
-        private void Escuchar(object? obj)
+        void Escuchar(object? obj)
         {
             while (ClienteActivo)
             {
                 try
                 {
-                    Servidor = new IPEndPoint(IPAddress.Parse("10.3.135.35"), Puerto);
-                    byte[] bufferRecibido = Cliente.Receive(ref Servidor);
-                    string mensaje = Encoding.UTF8.GetString(bufferRecibido);
+                    IPEndPoint remoto = new IPEndPoint(IPAddress.Any, 0);
+                    byte[] buf = Cliente.Receive(ref remoto);
+                    string msg = Encoding.UTF8.GetString(buf);
 
-                    if (mensaje == "CONSULTAR_INTERNET")
-                        EnviarEstadoInternet();
-
-                    if (mensaje == "APAGAR")
-                        IniciarContadorApagado();
+                    if (msg == "CONSULTAR_INTERNET") EnviarEstadoInternet();
+                    if (msg == "APAGAR") IniciarContadorApagado();
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"Error al recibir mensaje: {ex.Message}");
+                    Console.WriteLine($"Error al recibir: {ex.Message}");
                 }
             }
         }
 
-        private void IniciarContadorApagado()
+        void IniciarContadorApagado()
         {
             ctsApagado?.Cancel();
             ctsApagado = new CancellationTokenSource();
             var token = ctsApagado.Token;
-            int segundos = 30;
+            int segs = 30;
 
-            ApagarSolicitado?.Invoke(segundos);
+            ApagarSolicitado?.Invoke(segs);
 
             Thread hilo = new Thread(() =>
             {
-                while (segundos > 0 && !token.IsCancellationRequested)
+                while (segs > 0 && !token.IsCancellationRequested)
                 {
                     Thread.Sleep(1000);
-                    segundos--;
-                    ApagarSolicitado?.Invoke(segundos);
+                    segs--;
+                    ApagarSolicitado?.Invoke(segs);
                 }
                 if (!token.IsCancellationRequested)
                     Process.Start("shutdown", "/s /t 0");
-            });
-            hilo.IsBackground = true;
+            })
+            { IsBackground = true };
             hilo.Start();
         }
 
         public void CancelarApagado()
         {
             ctsApagado?.Cancel();
-            Process.Start("shutdown", "/a");
+            try { Process.Start("shutdown", "/a"); } catch { }
             ApagarCancelado?.Invoke();
         }
 
-        private void EnviarEstadoInternet()
+        void EnviarEstadoInternet()
         {
-            Ping ping = new Ping();
-            PingReply reply = ping.Send("8.8.8.8", 1000);
-            bool tiene = reply.Status == IPStatus.Success;
+            try
+            {
+                var reply = new Ping().Send("8.8.8.8", 1000);
+                bool tiene = reply.Status == IPStatus.Success;
 
-            string mac = ObtenerMac();
-            string ip = ObtenerIpLocal();
-            string idUnico = ip + "|" + mac;
-            string lab = "Lab-A";
+                string mac = ObtenerMac();
+                string ip = ObtenerIpLocal();
+                string id = ip + "|" + mac;
 
-            string mensaje = "ONLINE|id:" + idUnico + "|nombre:" + Environment.MachineName + "|lab:" + lab + (tiene ? "|INTERNET" : "");
+                string msg = "ONLINE|id:" + id +
+                             "|nombre:" + Environment.MachineName +
+                             "|lab:" + identificador +
+                             (tiene ? "|INTERNET" : "");
 
-            byte[] buffer = Encoding.UTF8.GetBytes(mensaje);
-            Cliente.Send(buffer, buffer.Length, Servidor);
+                byte[] buf = Encoding.UTF8.GetBytes(msg);
+                Cliente.Send(buf, buf.Length, ServidorBroadcast);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al enviar: {ex.Message}");
+            }
         }
 
-        private string ObtenerMac()
+        string ObtenerMac()
         {
             foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
                 if (ni.OperationalStatus == OperationalStatus.Up &&
@@ -117,7 +127,7 @@ namespace Cliente.Services
             return "000000000000";
         }
 
-        private string ObtenerIpLocal()
+        string ObtenerIpLocal()
         {
             try
             {

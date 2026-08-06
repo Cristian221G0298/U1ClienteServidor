@@ -1,11 +1,12 @@
 ﻿using MonitorPCs_Server.Models;
 using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Threading;
 
 namespace U1ClienteServidor.Services
 {
@@ -29,6 +30,7 @@ namespace U1ClienteServidor.Services
 
         public event Action<DatosPCModel>? PCDetectada;
         public event Action<DatosPCModel>? EstadoActualizado;
+        public event Action? ActualizacionPeriodica;
         public event PropertyChangedEventHandler? PropertyChanged;
 
         Timer? timer;
@@ -37,15 +39,16 @@ namespace U1ClienteServidor.Services
         {
             if (!ServidorActivo)
             {
-                IPEndPoint ServidorEndPoint = new IPEndPoint(IPAddress.Any, Puerto);
-                Server = new UdpClient(ServidorEndPoint);
+                IPEndPoint ep = new IPEndPoint(IPAddress.Any, Puerto);
+                Server = new UdpClient(ep);
+                Server.EnableBroadcast = true;
                 ServidorActivo = true;
 
-                Thread hilo = new Thread(RecibirMensajes);
-                hilo.IsBackground = true;
+                Thread hilo = new Thread(RecibirMensajes) { IsBackground = true };
                 hilo.Start();
 
-                timer = new Timer(_ => ActualizarPorTiempo(), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+                timer = new Timer(_ => ActualizarPorTiempo(), null,
+                    TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
             }
         }
 
@@ -70,7 +73,9 @@ namespace U1ClienteServidor.Services
 
                         if (pc is null)
                         {
-                            string nombreFinal = PCModels.Any(x => x.Nombre == nombre) ? nombre + " [" + id[^6..] + "]" : nombre;
+                            string nombreFinal = PCModels.Any(x => x.Nombre == nombre)
+                                ? nombre + " [" + id[^6..] + "]"
+                                : nombre;
 
                             pc = new DatosPCModel
                             {
@@ -114,7 +119,7 @@ namespace U1ClienteServidor.Services
 
                     var inactivo = DateTime.Now - pc.UltimaVezActiva.Value;
 
-                    if (inactivo > TimeSpan.FromMinutes(5))
+                    if (inactivo > TimeSpan.FromMinutes(2))
                     {
                         pc.Estado = EstadoPC.Historial;
                         EstadoActualizado?.Invoke(pc);
@@ -125,38 +130,39 @@ namespace U1ClienteServidor.Services
                         EstadoActualizado?.Invoke(pc);
                     }
                 }
+
+                ActualizacionPeriodica?.Invoke();
             });
         }
 
         public void ConsultarEnLaRed()
         {
-            if (ServidorActivo)
-            {
-                string mensaje = "CONSULTAR_INTERNET";
-                byte[] buffer = Encoding.UTF8.GetBytes(mensaje);
+            if (!ServidorActivo) return;
 
-                foreach (var p in PCModels)
-                {
-                    IPEndPoint destino = new IPEndPoint(p.Ip, p.Puerto);
-                    Server.Send(buffer, buffer.Length, destino);
-                }
+            string mensaje = "CONSULTAR_INTERNET";
+            byte[] buffer = Encoding.UTF8.GetBytes(mensaje);
+
+            foreach (var p in PCModels.Where(x => x.Estado != EstadoPC.Historial))
+            {
+                IPEndPoint destino = new IPEndPoint(p.Ip, p.Puerto);
+                try { Server.Send(buffer, buffer.Length, destino); } catch { }
             }
         }
 
         public void ApagarPC()
         {
-            if (PcSeleccionada != null)
-            {
-                string mensaje = "APAGAR";
-                byte[] buffer = Encoding.UTF8.GetBytes(mensaje);
-                IPEndPoint cliente = new IPEndPoint(PcSeleccionada.Ip, PcSeleccionada.Puerto);
-                Server.Send(buffer, buffer.Length, cliente);
-            }
+            if (PcSeleccionada is null) return;
+            string mensaje = "APAGAR";
+            byte[] buffer = Encoding.UTF8.GetBytes(mensaje);
+            IPEndPoint dest = new IPEndPoint(PcSeleccionada.Ip, PcSeleccionada.Puerto);
+            Server.Send(buffer, buffer.Length, dest);
         }
 
-        public void EliminarDelHistorial(DatosPCModel pc)
+        public bool EliminarDelHistorial(DatosPCModel pc)
         {
+            if (pc.Estado != EstadoPC.Historial) return false;
             PCModels.Remove(pc);
+            return true;
         }
 
         public void CerrarServidor()
@@ -166,7 +172,7 @@ namespace U1ClienteServidor.Services
             Server?.Close();
         }
 
-        private static string? ExtraerCampo(string mensaje, string campo)
+        static string? ExtraerCampo(string mensaje, string campo)
         {
             string token = "|" + campo + ":";
             int ini = mensaje.IndexOf(token);

@@ -7,10 +7,6 @@
         xmlns:vm="clr-namespace:Cliente.ViewModels"
         mc:Ignorable="d"
         Title="MainWindow" Height="200" Width="420" Background="#1A1A2E">
-    <Window.DataContext>
-        <vm:ClienteViewModel/>
-    </Window.DataContext>
-
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
     </Window.Resources>

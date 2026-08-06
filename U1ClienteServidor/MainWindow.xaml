@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:U1ClienteServidor"
         xmlns:vm="clr-namespace:U1ClienteServidor.ViewModels"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800" Background="#1A1A2E">
+        Title="Monitor de PCs — Servidor" Height="560" Width="860"
+        Background="#1A1A2E">
     <Window.DataContext>
         <vm:ServidorViewModel/>
     </Window.DataContext>
@@ -15,12 +15,12 @@
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
 
         <Style x:Key="Btn" TargetType="Button">
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Padding" Value="14,7"/>
+            <Setter Property="Foreground"      Value="White"/>
+            <Setter Property="FontWeight"      Value="Bold"/>
+            <Setter Property="FontSize"        Value="13"/>
+            <Setter Property="Padding"         Value="14,7"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Cursor"          Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -32,7 +32,7 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Background" Value="#444"/>
-                                <Setter Property="Foreground" Value="#888"/>
+                                <Setter Property="Foreground"  Value="#888"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -71,6 +71,13 @@
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Foreground"      Value="#EAEAEA"/>
         </Style>
+
+        <Style TargetType="ComboBox">
+            <Setter Property="Background"  Value="#0F3460"/>
+            <Setter Property="Foreground"  Value="White"/>
+            <Setter Property="BorderBrush" Value="#E94560"/>
+            <Setter Property="Padding"     Value="6,3"/>
+        </Style>
     </Window.Resources>
 
     <Grid Margin="16">
@@ -93,27 +100,37 @@
         </StackPanel>
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
-            <Button Content="▶  Iniciar Servidor"
-                    Background="#E94560"
+            <Button Content="{Binding TextoBotonServidor}"
+                    Background="{Binding ColorBotonServidor}"
                     Style="{StaticResource Btn}"
-                    Command="{Binding IniciarServidorCommand}"
+                    Command="{Binding ToggleServidorCommand}"
                     Margin="0,0,8,0"/>
             <Button Content="🔄  Consultar Internet"
-                    Background="#0F3460"
-                    Style="{StaticResource Btn}"
+                    Background="#0F3460" Style="{StaticResource Btn}"
                     Command="{Binding ConsultarRedCommand}"
-                    Margin="0,0,8,0"/>
+                    Margin="0,0,16,0"/>
+            <TextBlock Text="Última actualización: " Foreground="#A8A8B3"
+                       VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding UltimaActualizacion}"
+                       Foreground="#E94560" FontWeight="Bold"
+                       VerticalAlignment="Center"/>
         </StackPanel>
 
         <Border Grid.Row="2" Background="#16213E" CornerRadius="6"
                 Padding="10,6" Margin="0,0,0,10">
             <StackPanel Orientation="Horizontal">
-                <TextBlock Text="Filtrar laboratorio:"
-                           Foreground="#A8A8B3" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock Text="Laboratorio:" Foreground="#A8A8B3"
+                           VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <TextBox Text="{Binding FiltroLab, UpdateSourceTrigger=PropertyChanged}"
-                         Width="180" Background="#0F3460" Foreground="White"
+                         Width="160" Background="#0F3460" Foreground="White"
                          BorderBrush="#E94560" BorderThickness="0,0,0,1"
-                         Padding="4,2" CaretBrush="White"/>
+                         Padding="4,2" CaretBrush="White" Margin="0,0,20,0"/>
+                <TextBlock Text="Estado:" Foreground="#A8A8B3"
+                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox ItemsSource="{Binding OpcionesFiltroEstado}"
+                          SelectedItem="{Binding FiltroEstado}"
+                          Foreground="Black"
+                          Width="140"/>
             </StackPanel>
         </Border>
 
@@ -122,34 +139,28 @@
                   SelectedItem="{Binding PcSeleccionada, Mode=TwoWay}"
                   Margin="0,0,0,10">
             <DataGrid.Columns>
-
                 <DataGridTextColumn Header="Nombre"
                                     Binding="{Binding Nombre}" Width="*"/>
-
                 <DataGridTextColumn Header="Laboratorio"
                                     Binding="{Binding Laboratorio}" Width="110"/>
-
                 <DataGridTextColumn Header="IP"
                                     Binding="{Binding Ip}" Width="130"/>
-
-                <DataGridTemplateColumn Header="Estado" Width="190">
+                <DataGridTemplateColumn Header="Estado" Width="200">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <Border CornerRadius="4" Padding="6,3"
-                                    Margin="2">
+                            <Border CornerRadius="4" Padding="6,3" Margin="2">
                                 <Border.Background>
                                     <SolidColorBrush Color="{Binding ColorEstado}"/>
                                 </Border.Background>
                                 <TextBlock Text="{Binding DescripcionEstado}"
-                                           Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                                           Foreground="White" FontWeight="SemiBold"
+                                           FontSize="11"/>
                             </Border>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-
                 <DataGridTextColumn Header="Última vez activa"
                                     Binding="{Binding TextoUltimaVez}" Width="160"/>
-
             </DataGrid.Columns>
         </DataGrid>
 
@@ -162,24 +173,15 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-
                 <TextBlock Text="PC seleccionada:" Grid.Column="0"
                            Foreground="#A8A8B3" VerticalAlignment="Center" Margin="0,0,8,0"/>
-
-                <TextBlock Grid.Column="1"
-                           Text="{Binding NombrePcSeleccionada}"
+                <TextBlock Grid.Column="1" Text="{Binding NombrePcSeleccionada}"
                            Foreground="#E94560" FontWeight="Bold" VerticalAlignment="Center"/>
-
-                <Button Content="⏻  Apagar PC"
-                        Background="#8B0000"
-                        Style="{StaticResource Btn}"
-                        Command="{Binding ApagarPcCommand}"
+                <Button Content="⏻  Apagar PC" Background="#8B0000"
+                        Style="{StaticResource Btn}" Command="{Binding ApagarPcCommand}"
                         Grid.Column="2" Margin="0,0,8,0"/>
-
-                <Button Content="🗑  Eliminar del historial"
-                        Background="#0F3460"
-                        Style="{StaticResource Btn}"
-                        Command="{Binding EliminarHistorialCommand}"
+                <Button Content="🗑  Eliminar del historial" Background="#0F3460"
+                        Style="{StaticResource Btn}" Command="{Binding EliminarHistorialCommand}"
                         Grid.Column="3"/>
             </Grid>
         </Border>
@@ -189,6 +191,8 @@
                 <TextBlock Text="Estado del servidor: " Foreground="#A8A8B3"/>
                 <TextBlock Text="{Binding EstadoServidor}"
                            FontWeight="Bold" Foreground="#E94560"/>
+                <TextBlock Text="    |    Actualización automática cada 30 s"
+                           Foreground="#A8A8B3" FontSize="11" VerticalAlignment="Center"/>
             </StackPanel>
         </Border>
     </Grid>

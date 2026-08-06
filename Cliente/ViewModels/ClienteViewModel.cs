@@ -2,17 +2,15 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System;
-using System.Collections.Generic;
-using System.Text;
 using System.Windows;
 
 namespace Cliente.ViewModels
 {
     public partial class ClienteViewModel : ObservableObject
     {
-        private readonly UdpCliente cliente = new UdpCliente();
+        UdpCliente cliente;
 
-        public string NombrePC { get; } = Environment.MachineName;
+        public string NombrePC { get; }
 
         [ObservableProperty]
         private string estadoTexto = "Iniciando…";
@@ -26,16 +24,20 @@ namespace Cliente.ViewModels
         [ObservableProperty]
         private int segundosRestantes = 30;
 
-        public ClienteViewModel()
+        public ClienteViewModel(string identificador)
         {
+            NombrePC = Environment.MachineName;
+            cliente = new UdpCliente();
+
             cliente.ApagarSolicitado += OnApagarSolicitado;
             cliente.ApagarCancelado += OnApagarCancelado;
-            cliente.IniciarCliente();
+            cliente.IniciarCliente(identificador);
+
             EstadoTexto = "Escuchando comandos…";
             ColorEstado = "#27AE60";
         }
 
-        private void OnApagarSolicitado(int segundos)
+        void OnApagarSolicitado(int segundos)
         {
             Application.Current.Dispatcher.Invoke(() =>
             {
@@ -51,7 +53,7 @@ namespace Cliente.ViewModels
             Application.Current.Dispatcher.Invoke(() =>
             {
                 ApagarVisible = false;
-                EstadoTexto = "Apagado cancelado. Escuchando…";
+                EstadoTexto = "Escuchando…";
                 ColorEstado = "#27AE60";
             });
         }
